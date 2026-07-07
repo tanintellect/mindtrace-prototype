@@ -137,7 +137,7 @@ export async function seedDemoParticipants(count, currentSimulatedNow) {
     const gender = pick(GENDERS);
 
     // ── MEQ & Chronotype ──
-    const meqTotal = randInt(15, 60);
+    const meqTotal = randInt(16, 86);
     const { group, label } = assignChronotypeGroup(meqTotal);
 
     // ── Enrollment date: stagger 1-16 days before "now" ──

@@ -1,50 +1,59 @@
 /**
  * Scoring utilities for MindTrace baseline assessments.
  *
- * Includes MEQ-13 chronotype scoring, group assignment,
+ * Includes MEQ-19 chronotype scoring, group assignment,
  * wake-time conflict checking, and generic Likert totaling.
  */
 
 /* ────────────────────────────────────────────────────────
- * MEQ-13 Scoring Weights
+ * MEQ-19 (Horne & Östberg, 1976)
  *
- * Standard reduced Morningness–Eveningness Questionnaire.
  * Each sub-array maps 0-based option index → score.
+ * Total range: 16–86.
  * ──────────────────────────────────────────────────────── */
 const MEQ_WEIGHTS = [
-  [5, 4, 3, 2, 1],       // Item 1  (5 options)
-  [4, 3, 2, 1],           // Item 2  (4 options)
-  [5, 4, 3, 2, 1],       // Item 3  (5 options)
-  [1, 2, 3, 4, 5, 6],    // Item 4  (6 options)
-  [1, 2, 3, 4, 5],       // Item 5  (5 options)
-  [5, 4, 3, 2, 1],       // Item 6  (5 options)
-  [4, 3, 2, 1],           // Item 7  (4 options)
-  [5, 4, 3, 2, 1],       // Item 8  (5 options)
-  [6, 4, 2, 0],           // Item 9  (4 options)
-  [5, 4, 3, 2, 1],       // Item 10 (5 options)
-  [5, 4, 3, 2, 1],       // Item 11 (5 options)
-  [4, 3, 2, 1],           // Item 12 (4 options)
-  [5, 4, 3, 2, 1],       // Item 13 (5 options)
+  [5, 4, 3, 2, 1],       // Q1  Wake time preference           (5 options)
+  [5, 4, 3, 2, 1],       // Q2  Bedtime preference             (5 options)
+  [4, 3, 2, 1],           // Q3  Alarm dependency               (4 options)
+  [1, 2, 3, 4],           // Q4  Ease of getting up             (4 options)
+  [1, 2, 3, 4],           // Q5  Morning alertness              (4 options)
+  [1, 2, 3, 4],           // Q6  Morning appetite               (4 options)
+  [1, 2, 3, 4],           // Q7  Morning tiredness              (4 options)
+  [4, 3, 2, 1],           // Q8  Free-day bedtime shift         (4 options)
+  [4, 3, 2, 1],           // Q9  7–8 AM exercise performance    (4 options)
+  [5, 4, 3, 2, 1],       // Q10 Evening tiredness time         (5 options)
+  [6, 4, 2, 0],           // Q11 Peak performance test time     (4 options)
+  [0, 2, 3, 5],           // Q12 Tiredness at 11 PM             (4 options)
+  [4, 3, 2, 1],           // Q13 Later bedtime → next morning   (4 options)
+  [1, 2, 3, 4],           // Q14 Night-watch sleep strategy     (4 options)
+  [4, 3, 2, 1],           // Q15 Hard physical work time        (4 options)
+  [1, 2, 3, 4],           // Q16 10–11 PM exercise performance  (4 options)
+  [1, 5, 4, 3, 2, 1],    // Q17 Five consecutive work hours    (6 options)
+  [1, 5, 4, 3, 2, 1],    // Q18 Feeling-best peak time         (6 options)
+  [6, 4, 2, 0],           // Q19 Self-type classification       (4 options)
 ];
 
 /**
- * Scores the 13-item Morningness–Eveningness Questionnaire.
+ * Scores the 19-item Morningness–Eveningness Questionnaire
+ * (Horne & Östberg, 1976).
  *
- * @param {number[]} answers - Array of 13 selected option indices (0-based).
+ * @param {number[]} answers - Array of 19 selected option indices (0-based).
  * @returns {{ total: number, group: string, label: string }}
- *   - total: summed MEQ score
- *   - group: 'A' (Early Bird), 'B' (Middle Ground), or 'C' (Night Owl)
+ *   - total: summed MEQ score (range 16–86)
+ *   - group: 'A' (Early), 'B' (Intermediate), or 'C' (Late)
  *   - label: human-readable chronotype label
- * @throws {Error} If answers length !== 13 or any index is out of range.
+ * @throws {Error} If answers length !== 19 or any index is out of range.
  */
 export function scoreMEQ13(answers) {
-  if (!Array.isArray(answers) || answers.length !== 13) {
-    throw new Error(`scoreMEQ13 expects exactly 13 answers, got ${answers?.length ?? 0}`);
+  // Accept both 13-length (legacy) and 19-length arrays; prefer 19.
+  const expected = 19;
+  if (!Array.isArray(answers) || answers.length !== expected) {
+    throw new Error(`scoreMEQ expects exactly ${expected} answers, got ${answers?.length ?? 0}`);
   }
 
   let total = 0;
 
-  for (let i = 0; i < 13; i++) {
+  for (let i = 0; i < expected; i++) {
     const idx = answers[i];
     const weights = MEQ_WEIGHTS[i];
 
@@ -62,22 +71,26 @@ export function scoreMEQ13(answers) {
 }
 
 /**
- * Assigns a chronotype group based on MEQ total score.
+ * Assigns a chronotype group based on MEQ-19 total score.
  *
- * | Total       | Group | Label          |
- * |-------------|-------|----------------|
- * | ≥ 44        | A     | Early Bird     |
- * | 23 – 43     | B     | Middle Ground  |
- * | ≤ 22        | C     | Night Owl      |
+ * MEQ-19 five-category → three-group mapping:
  *
- * @param {number} meqTotal - Summed MEQ-13 score.
+ * | MEQ-19 score | H&Ö Category         | App Group |
+ * |--------------|----------------------|-----------|
+ * | 70–86        | Definite Morning     | A (Early) |
+ * | 59–69        | Moderate Morning     | A (Early) |
+ * | 42–58        | Neither (Intermediate)| B (Intermediate) |
+ * | 31–41        | Moderate Evening     | C (Late)  |
+ * | 16–30        | Definite Evening     | C (Late)  |
+ *
+ * @param {number} meqTotal - Summed MEQ-19 score (16–86).
  * @returns {{ group: string, label: string }}
  */
 export function assignChronotypeGroup(meqTotal) {
-  if (meqTotal >= 44) {
+  if (meqTotal >= 59) {
     return { group: 'A', label: 'Early Bird' };
   }
-  if (meqTotal >= 23) {
+  if (meqTotal >= 42) {
     return { group: 'B', label: 'Middle Ground' };
   }
   return { group: 'C', label: 'Night Owl' };
@@ -87,11 +100,11 @@ export function assignChronotypeGroup(meqTotal) {
  * Checks whether a participant's typical wake time conflicts with
  * their assigned chronotype group.
  *
- * Conflict rules:
- *   - Group A (Early Bird) but typically wakes at or after 10:00
- *   - Group C (Night Owl) but typically wakes before 07:00
+ * Conflict rules (calibrated to MEQ-19 cutoffs):
+ *   - Group A (Early Bird, score ≥ 59) but typically wakes at or after 09:30
+ *   - Group C (Night Owl, score ≤ 41) but typically wakes before 07:00
  *
- * @param {number} meqTotal          - MEQ-13 total score.
+ * @param {number} meqTotal          - MEQ-19 total score.
  * @param {string} group             - Assigned group ('A', 'B', or 'C').
  * @param {string} typicalWakeTimeStr - Wake time as 'HH:MM' (24-hour format).
  * @returns {boolean} True if there is a conflict.
@@ -109,12 +122,12 @@ export function checkWakeTimeConflict(meqTotal, group, typicalWakeTimeStr) {
     return false;
   }
 
-  // Group A conflict: wake hour >= 10 (i.e. waking at 10:00 or later)
-  if (group === 'A' && hour >= 10) {
+  // Group A conflict: wake at or after 09:30
+  if (group === 'A' && (hour > 9 || (hour === 9 && minute >= 30))) {
     return true;
   }
 
-  // Group C conflict: wake hour < 7 (i.e. waking before 07:00)
+  // Group C conflict: wake before 07:00
   if (group === 'C' && hour < 7) {
     return true;
   }

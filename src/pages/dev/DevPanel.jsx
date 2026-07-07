@@ -66,8 +66,8 @@ export default function DevPanel() {
         const { saveBaselineScores } = await import('../../data/baselineRepo');
         const { createParticipant } = await import('../../data/participantRepo');
         
-        // Random MEQ total → group
-        const meqTotal = Math.floor(Math.random() * 46) + 15; // 15–60
+        // Random MEQ total → group (MEQ-19 range: 16–86)
+        const meqTotal = Math.floor(Math.random() * 71) + 16; // 16–86
         const { group, label } = assignChronotypeGroup(meqTotal);
         
         // Enrollment = simulated today minus 1 day so Day 1 is "today"
