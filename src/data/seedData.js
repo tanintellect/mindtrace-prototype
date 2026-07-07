@@ -132,7 +132,7 @@ export async function seedDemoParticipants(count, currentSimulatedNow) {
   for (let p = 0; p < count; p++) {
     // ── Demographics ──
     const participantCode = await generateParticipantCode();
-    const yearMbbs = randInt(1, 3);
+    const yearMbbs = randInt(1, 4);
     const age = randInt(18, 25);
     const gender = pick(GENDERS);
 

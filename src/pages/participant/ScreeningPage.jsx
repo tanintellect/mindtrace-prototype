@@ -6,26 +6,21 @@ import { useNavigate, Link } from 'react-router-dom';
 const QUESTIONS = [
   {
     id: 'q1',
-    text: 'Are you currently enrolled in MBBS 1st, 2nd, or 3rd year?',
+    text: 'Are you currently enrolled in MBBS 1st, 2nd, 3rd, or 4th year?',
     eligibleAnswer: 'yes',
   },
   {
     id: 'q2',
-    text: 'Are you between 18 and 30 years of age?',
-    eligibleAnswer: 'yes',
-  },
-  {
-    id: 'q3',
     text: 'Do you have a smartphone with internet access?',
     eligibleAnswer: 'yes',
   },
   {
-    id: 'q4',
+    id: 'q3',
     text: 'Do you use social media (WhatsApp, Instagram, YouTube, etc.) at least occasionally?',
     eligibleAnswer: 'yes',
   },
   {
-    id: 'q5',
+    id: 'q4',
     text: 'Are you currently receiving treatment for a diagnosed major psychiatric condition or a diagnosed sleep disorder?',
     eligibleAnswer: 'no',
   },
