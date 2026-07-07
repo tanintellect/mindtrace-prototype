@@ -53,24 +53,77 @@ export default function DevPanel() {
     setTimeout(() => setMessage(''), 3000);
   };
 
-  const handleJump = () => {
-    if (!participant) {
-      alert('Please enroll a participant or seed demo participants first.');
-      return;
+  const handleJump = async () => {
+    let activeParticipant = participant;
+
+    // If no participant enrolled yet, auto-create a quick random test participant
+    if (!activeParticipant) {
+      setMessage('No participant found — creating a quick test participant for time travel...');
+      try {
+        const code = await import('../../data/participantRepo').then(m => m.generateParticipantCode());
+        const { v4: uuidv4 } = await import('uuid');
+        const { scoreMEQ13, assignChronotypeGroup } = await import('../../utils/scoring');
+        const { saveBaselineScores } = await import('../../data/baselineRepo');
+        const { createParticipant } = await import('../../data/participantRepo');
+        
+        // Random MEQ total → group
+        const meqTotal = Math.floor(Math.random() * 46) + 15; // 15–60
+        const { group, label } = assignChronotypeGroup(meqTotal);
+        
+        // Enrollment = simulated today minus 1 day so Day 1 is "today"
+        const enrollDate = new Date(simulatedNow);
+        enrollDate.setDate(enrollDate.getDate() - 1);
+        
+        await createParticipant({
+          participantCode: code,
+          uuidToken: uuidv4(),
+          yearMbbs: 1,
+          age: 21,
+          gender: 'Prefer not to say',
+          groupAssignment: group,
+          enrollmentDate: enrollDate.toISOString(),
+          consentTimestamp: new Date().toISOString(),
+          baselineComplete: true,
+          studyComplete: false,
+          withdrawn: false,
+        });
+
+        await saveBaselineScores({
+          participantCode: code,
+          MEQ_total: meqTotal,
+          chronotypeGroup: group,
+          IUS12_total: 30,
+          RRS10_total: 20,
+          IPS3_total: 9,
+          typicalWakeTime: group === 'A' ? '06:30' : group === 'B' ? '07:30' : '09:00',
+          typicalSleepTime: group === 'A' ? '22:00' : group === 'B' ? '23:00' : '00:30',
+          wakeTimeConflict: false,
+        });
+
+        localStorage.setItem('mindtrace_activeCode', code);
+        const { getActiveParticipant } = await import('../../data/participantRepo');
+        activeParticipant = await getActiveParticipant();
+        setParticipant(activeParticipant);
+        setMessage(`Auto-created test participant ${code} (Group ${group} — ${label}). Jumping now...`);
+      } catch (err) {
+        console.error(err);
+        setMessage('Failed to auto-create test participant. Please seed one manually.');
+        setTimeout(() => setMessage(''), 4000);
+        return;
+      }
     }
 
     let hour = 8;
     let minute = 0;
-    const group = participant.groupAssignment || 'B';
+    const group = activeParticipant.groupAssignment || 'B';
 
     if (targetWindow === 'M') {
-      hour = WINDOWS[group].M[0]; // window open
+      hour = WINDOWS[group].M[0];
     } else if (targetWindow === 'A') {
       hour = WINDOWS[group].A[0];
     } else if (targetWindow === 'E') {
       hour = WINDOWS[group].E[0];
     } else if (targetWindow === 'between') {
-      // Pick a time between Morning and Afternoon
       hour = WINDOWS[group].M[1] + 1;
     } else if (targetWindow === 'custom') {
       const [h, m] = customHour.split(':').map(Number);
@@ -78,9 +131,9 @@ export default function DevPanel() {
       minute = m;
     }
 
-    jumpToStudyDay(participant.enrollmentDate, targetDay, hour, minute);
-    setMessage(`Jumped clock to Study Day ${targetDay} at ${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')}`);
-    setTimeout(() => setMessage(''), 4000);
+    jumpToStudyDay(activeParticipant.enrollmentDate, targetDay, hour, minute);
+    setMessage(`⏩ Jumped to Study Day ${targetDay} at ${String(hour).padStart(2, '0')}:${String(minute).padStart(2, '0')} (Group ${group})`);
+    setTimeout(() => setMessage(''), 5000);
   };
 
   const handleSeed = async () => {
@@ -260,7 +313,7 @@ export default function DevPanel() {
         <div className="bg-slate-800 border border-slate-700 rounded-2xl p-5 space-y-4">
           <h3 className="text-sm font-bold text-amber-400">2. Time Travel</h3>
           <p className="text-xs text-slate-400">
-            Jumps the active participant's enrollment calendar day timeline directly.
+            Jump the clock to any study day and window. If no participant is enrolled yet, pressing the button <span className="text-amber-300 font-semibold">auto-creates a random test participant</span> for you. If a participant is enrolled, it uses their profile.
           </p>
 
           <div className="grid grid-cols-2 gap-3">
@@ -308,10 +361,9 @@ export default function DevPanel() {
           <div className="flex gap-2">
             <button
               onClick={handleJump}
-              disabled={!participant}
-              className="flex-1 bg-amber-500 hover:bg-amber-600 disabled:bg-slate-700 disabled:text-slate-400 text-slate-900 py-2.5 rounded-xl text-sm font-bold transition"
+              className="flex-1 bg-amber-500 hover:bg-amber-600 text-slate-900 py-2.5 rounded-xl text-sm font-bold transition"
             >
-              Jump to Destination
+              {participant ? 'Jump to Destination' : '⚡ Auto-Create & Jump'}
             </button>
             <button
               onClick={() => { clearManualOverride(); setMessage('Override cleared, scaled clock resumed.'); setTimeout(() => setMessage(''), 3000); }}
